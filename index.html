@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+/* ── Light mode (default) ─────────────────────────── */
+:root {
+  --bg:          #f5f0eb;
+  --surface:     #fffdf9;
+  --surface-2:   #f0ebe3;
+  --border:      rgba(0,0,0,.07);
+  --accent:      #c0392b;
+  --accent-glow: rgba(192,57,43,.2);
+  --accent-dim:  rgba(192,57,43,.12);
+  --text:        #2c2420;
+  --text-muted:  #9e8e85;
+  --text-soft:   #6b5a53;
+  --shadow:      rgba(0,0,0,.06);
+  --card-default-bg:    #d4eaff;
+  --card-progress-bg:   #ffff9e;
+  --card-progress-text: #4a4200;
+  --card-done-bg:       #b3ee73;
+  --card-done-text:     #2a5a10;
+  --radius:    14px;
+  --radius-sm:  9px;
+}
+
+/* ── Dark mode ────────────────────────────────────── */
+body.dark {
+  --bg:          #0e0e12;
+  --surface:     #18181f;
+  --surface-2:   #22222c;
+  --border:      rgba(255,255,255,.06);
+  --text:        #f0eee9;
+  --text-muted:  #6c6c82;
+  --text-soft:   #a8a8bf;
+  --shadow:      rgba(0,0,0,.3);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; transition: background .25s, color .25s; }
+
+/* ── Header ───────────────────────────────────────── */
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; height: 64px; position: sticky; top: 0; z-index: 10; box-shadow: 0 1px 8px var(--shadow); transition: background .25s, border-color .25s; }
+.header-inner { max-width: 1280px; margin: 0 auto; height: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
+
+.btn-add { display: flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 12px 36px; font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity .15s, transform .1s; box-shadow: 0 2px 8px var(--accent-glow); }
+.btn-add:hover { opacity: .88; transform: translateY(-1px); }
+
+.btn-theme { position: absolute; right: 0; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-soft); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s, transform .1s; }
+.btn-theme:hover { transform: scale(1.1); background: var(--surface); }
+
+/* ── Main ─────────────────────────────────────────── */
+main { flex: 1; display: flex; gap: 16px; padding: 24px 32px 140px; max-width: 1280px; margin: 0 auto; width: 100%; }
+
+/* ── Columns ──────────────────────────────────────── */
+.column { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 420px; box-shadow: 0 2px 12px var(--shadow); transition: background .25s, border-color .25s; }
+.column-header { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.column-header h2 { font-size: .78rem; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--text-soft); flex: 1; }
+.col-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot-neutral  { background: #b8d9f7; }
+.dot-progress { background: #d4c800; }
+.dot-done     { background: #74c642; }
+.col-count { font-size: .72rem; font-weight: 700; background: var(--surface-2); color: var(--text-muted); border-radius: 20px; padding: 1px 8px; min-width: 22px; text-align: center; }
+.btn-clear { background: none; border: none; font-family: 'Outfit', sans-serif; font-size: .72rem; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background .15s, color .15s; }
+.btn-clear:hover { background: rgba(192,57,43,.1); color: var(--accent); }
+
+/* ── Cards ────────────────────────────────────────── */
+.card { background: var(--card-default-bg); border: none; border-radius: var(--radius-sm); padding: 10px 12px 10px 12px; cursor: grab; position: relative; transition: transform .15s, box-shadow .15s; animation: cardIn .22s ease-out; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+.card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+.card.dragging { opacity: .45; cursor: grabbing; transform: scale(.97); }
+.card.toDo { background: var(--card-progress-bg); }
+.card.done { background: var(--card-done-bg); cursor: default; }
+
+.card-name { font-size: .93rem; font-weight: 600; color: var(--text); margin-bottom: 3px; user-select: none; padding-right: 26px; }
+.card.toDo .card-name { color: var(--card-progress-text); }
+.card.done .card-name { color: var(--card-done-text); }
+.card-desc { font-size: .8rem; color: var(--text-soft); margin-bottom: 6px; user-select: none; line-height: 1.45; }
+.card-meta { font-size: .7rem; color: var(--text-muted); user-select: none; }
+
+/* Close button — always absolute top-right */
+.card-close {
+  position: absolute; top: 7px; right: 7px;
+  width: 20px; height: 20px;
+  background: none; border: none;
+  color: var(--text-muted); font-size: 16px;
+  cursor: pointer; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity .15s, background .15s, color .15s;
+}
+.card:hover .card-close { opacity: 1; }
+.card-close:hover { background: rgba(192,57,43,.15); color: var(--accent); }
+
+/* Advance button row — hidden for done cards */
+.card-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.card.done .card-actions { display: none; }
+
+.card-advance { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.07); border: none; border-radius: 6px; padding: 3px 10px; font-family: 'Outfit', sans-serif; font-size: .72rem; font-weight: 600; color: var(--text-soft); cursor: pointer; transition: background .15s, color .15s; }
+.card-advance:hover { background: rgba(0,0,0,.14); color: var(--text); }
+
+/* ── Timer Dock ───────────────────────────────────── */
+.timer-dock { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 10px 32px 14px; z-index: 10; display: flex; justify-content: center; box-shadow: 0 -2px 12px var(--shadow); transition: background .25s, border-color .25s; }
+.timer-inner { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 520px; width: 100%; }
+.timer-modes { display: flex; gap: 3px; background: var(--surface-2); border-radius: 8px; padding: 3px; }
+.mode-btn { background: none; border: none; color: var(--text-muted); font-family: 'Outfit', sans-serif; font-size: .78rem; font-weight: 500; padding: 5px 14px; border-radius: 6px; cursor: pointer; transition: background .15s, color .15s; }
+.mode-btn:hover { color: var(--text); }
+.mode-btn.active { background: var(--accent); color: #fff; }
+.timer-core { display: flex; align-items: center; gap: 24px; }
+.timer-display { font-family: 'JetBrains Mono', monospace; font-size: 2.8rem; font-weight: 700; color: var(--text); letter-spacing: 2px; min-width: 140px; text-align: center; line-height: 1; }
+.timer-btn { width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent-dim); color: var(--accent); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s, transform .1s, box-shadow .2s; }
+.timer-btn:hover { background: var(--accent); color: #fff; box-shadow: 0 0 16px var(--accent-glow); transform: scale(1.06); }
+.timer-btn.running { background: var(--accent); color: #fff; box-shadow: 0 0 14px var(--accent-glow); }
+
+/* ── Modal ────────────────────────────────────────── */
+.modal { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.4); backdrop-filter: blur(4px); align-items: center; justify-content: center; }
+.modal.open { display: flex; }
+.modal-content { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 440px; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.2); animation: modalIn .2s ease-out; }
+@keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.modal-header h3 { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+.close-modal { background: var(--surface-2); border: none; color: var(--text-muted); font-size: 18px; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+.close-modal:hover { background: var(--accent); color: #fff; }
+#task-form { display: flex; flex-direction: column; gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label { font-size: .75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+#task-form input, #task-form textarea, #task-form select { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: 'Outfit', sans-serif; font-size: .9rem; padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s; resize: none; }
+#task-form textarea { height: 88px; }
+#task-form input:focus, #task-form textarea:focus, #task-form select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+#task-form input::placeholder, #task-form textarea::placeholder { color: var(--text-muted); }
+.btn-submit { background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 12px; font-family: 'Outfit', sans-serif; font-size: .95rem; font-weight: 600; cursor: pointer; margin-top: 4px; transition: opacity .15s, transform .1s; box-shadow: 0 2px 8px var(--accent-glow); }
+.btn-submit:hover { opacity: .88; transform: translateY(-1px); }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <button id="add-task" class="btn-add"><span>+</span> Nueva tarea</button>
+            <button id="btn-theme" class="btn-theme" title="Cambiar tema"><svg id="icon-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a.5.5 0 0 0-.6-.6A6.5 6.5 0 1 0 14.1 10.1a.5.5 0 0 0-.6-.6z" fill="currentColor"/>
+</svg>
+<svg id="icon-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/>
+  <line x1="8" y1="1" x2="8" y2="3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="8" y1="13" x2="8" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="1" y1="8" x2="3" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="13" y1="8" x2="15" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="3.05" y1="3.05" x2="4.46" y2="4.46" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="11.54" y1="11.54" x2="12.95" y2="12.95" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="12.95" y1="3.05" x2="11.54" y2="4.46" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="4.46" y1="11.54" x2="3.05" y2="12.95" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg></button>
+        </div>
+    </header>
+
+    <main>
+        <section class="column" id="crear">
+            <div class="column-header">
+                <span class="col-dot dot-neutral"></span>
+                <h2>Por Hacer</h2>
+                <span class="col-count" id="count-crear">0</span>
+            </div>
+        </section>
+        <section class="column" data-state="Pendiente">
+            <div class="column-header">
+                <span class="col-dot dot-progress"></span>
+                <h2>En Progreso</h2>
+                <span class="col-count" id="count-pendiente">0</span>
+            </div>
+        </section>
+        <section class="column" data-state="Hecho">
+            <div class="column-header">
+                <span class="col-dot dot-done"></span>
+                <h2>Hecho</h2>
+                <span class="col-count" id="count-hecho">0</span>
+                <button class="btn-clear" id="btn-clear-done">🗑 Limpiar</button>
+            </div>
+        </section>
+    </main>
+
+    <div class="timer-dock">
+        <div class="timer-inner">
+            <div class="timer-modes">
+                <button class="mode-btn active" data-time="1500" data-label="25:00">Pomodoro</button>
+                <button class="mode-btn" data-time="900" data-label="15:00">Descanso</button>
+                <button class="mode-btn" data-time="300" data-label="5:00">Descanso corto</button>
+            </div>
+            <div class="timer-core">
+                <span id="timer" class="timer-display">25:00</span>
+                <button id="start-timer" class="timer-btn"><span id="timer-icon">▶</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="task-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Nueva tarea</h3>
+                <button class="close-modal" id="close-modal">&times;</button>
+            </div>
+            <form id="task-form">
+                <div class="form-group">
+                    <label for="task-name">Nombre</label>
+                    <input type="text" id="task-name" placeholder="¿Qué hay que hacer?">
+                </div>
+                <div class="form-group">
+                    <label for="task-description">Descripción</label>
+                    <textarea id="task-description" placeholder="Detalles opcionales..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="task-category">Categoría</label>
+                    <select id="task-category">
+                        <option value="diseño">🎨 Diseño</option>
+                        <option value="front-end">💻 Front-end</option>
+                        <option value="back-end">⚙️ Back-end</option>
+                    </select>
+                </div>
+                <button type="button" id="btn-crear" class="btn-submit">Crear tarea</button>
+            </form>
+        </div>
+    </div>
+
+<script>
+/* ── Modal ── */
+const modal = document.getElementById('task-modal');
+document.getElementById('add-task').onclick = () => { modal.classList.add('open'); document.getElementById('task-name').focus(); };
+document.getElementById('close-modal').onclick = () => modal.classList.remove('open');
+modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
+
+/* ── Dark mode toggle ── */
+const themeBtn = document.getElementById('btn-theme');
+themeBtn.onclick = () => {
+    const dark = document.body.classList.toggle('dark');
+    document.getElementById('icon-moon').style.display = dark ? 'none' : 'block';
+    document.getElementById('icon-sun').style.display  = dark ? 'block' : 'none';
+};
+
+/* ── Timer mode buttons ── */
+let selectedTime = 1500;
+document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.onclick = () => {
+        if (pause) return;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedTime = parseInt(btn.dataset.time);
+        timerSec = 0; clearInterval(countdown); pause = false;
+        document.getElementById('timer-icon').textContent = '▶';
+        document.getElementById('start-timer').classList.remove('running');
+        document.getElementById('timer').textContent = btn.dataset.label;
+    };
+});
+
+/* ── Drag and drop ── */
+document.querySelectorAll('.column').forEach(col => {
+    col.addEventListener('dragover', e => {
+        e.preventDefault();
+        const after = getDragAfter(col, e.clientY);
+        const dragging = document.querySelector('.dragging');
+        if (!dragging) return;
+        if (after == null) col.appendChild(dragging); else col.insertBefore(dragging, after);
+    });
+    col.addEventListener('drop', () => {
+        const dragging = document.querySelector('.dragging');
+        if (!dragging) return;
+        applyState(dragging, col.dataset.state);
+        updateCounts();
+    });
+});
+
+function getDragAfter(col, y) {
+    return [...col.querySelectorAll('.card:not(.dragging)')].reduce((closest, el) => {
+        const offset = y - el.getBoundingClientRect().top - el.getBoundingClientRect().height / 2;
+        return offset < 0 && offset > closest.offset ? { offset, element: el } : closest;
+    }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+function applyState(card, state) {
+    const adv = card.querySelector('.card-advance');
+    if (state === 'Hecho') {
+        card.classList.add('done'); card.classList.remove('toDo');
+        card.draggable = false;
+    } else if (state === 'Pendiente') {
+        card.classList.add('toDo'); card.classList.remove('done');
+        card.draggable = true;
+        adv.textContent = 'Hecho →';
+    } else {
+        card.classList.remove('done', 'toDo');
+        card.draggable = true;
+        adv.textContent = 'En progreso →';
+    }
+}
+
+/* ── Create card ── */
+document.getElementById('btn-crear').onclick = () => {
+    const nameInput = document.getElementById('task-name');
+    const name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); nameInput.style.borderColor = 'var(--accent)'; return; }
+    nameInput.style.borderColor = '';
+    const desc = document.getElementById('task-description').value;
+    const cat  = document.getElementById('task-category').value;
+    const dt   = new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+    createCard(name, desc, cat, dt);
+    modal.classList.remove('open');
+    document.getElementById('task-form').reset();
+    updateCounts();
+};
+
+function createCard(name, desc, cat, dt) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.draggable = true;
+    card.innerHTML = `
+        <button class="card-close" title="Eliminar">×</button>
+        <p class="card-name">${name}</p>
+        ${desc ? `<p class="card-desc">${desc}</p>` : ''}
+        <p class="card-meta">${cat} · ${dt}</p>
+        <div class="card-actions">
+            <button class="card-advance">En progreso →</button>
+        </div>
+    `;
+    card.querySelector('.card-close').onclick = e => {
+        e.stopPropagation();
+        card.style.transition = 'opacity .15s, transform .15s';
+        card.style.opacity = '0'; card.style.transform = 'scale(0.95)';
+        setTimeout(() => { card.remove(); updateCounts(); }, 150);
+    };
+    card.querySelector('.card-advance').onclick = e => {
+        e.stopPropagation();
+        advanceCard(card);
+    };
+    card.addEventListener('dragstart', () => card.classList.add('dragging'));
+    card.addEventListener('dragend',   () => card.classList.remove('dragging'));
+    document.getElementById('crear').appendChild(card);
+}
+
+function advanceCard(card) {
+    const cols = [...document.querySelectorAll('.column')];
+    const nextCol = cols[cols.indexOf(card.closest('.column')) + 1];
+    if (!nextCol) return;
+    nextCol.appendChild(card);
+    applyState(card, nextCol.dataset.state);
+    card.style.animation = 'none';
+    card.offsetHeight;
+    card.style.animation = 'cardIn .22s ease-out';
+    updateCounts();
+}
+
+/* ── Clear done ── */
+document.getElementById('btn-clear-done').onclick = () => {
+    document.querySelectorAll('.column[data-state="Hecho"] .card').forEach(c => {
+        c.style.transition = 'opacity .15s, transform .15s';
+        c.style.opacity = '0'; c.style.transform = 'scale(0.95)';
+        setTimeout(() => { c.remove(); updateCounts(); }, 150);
+    });
+};
+
+function updateCounts() {
+    document.querySelectorAll('.column').forEach(col => {
+        const counter = col.querySelector('.col-count');
+        if (counter) counter.textContent = col.querySelectorAll('.card').length;
+    });
+}
+
+/* ── Timer ── */
+let countdown, pause = false, timerSec = 0;
+document.getElementById('start-timer').onclick = () => {
+    const display = document.getElementById('timer');
+    const icon    = document.getElementById('timer-icon');
+    const btn     = document.getElementById('start-timer');
+    if (!pause && timerSec === 0) timerSec = selectedTime;
+    if (pause) {
+        clearInterval(countdown); pause = false;
+        icon.textContent = '▶'; btn.classList.remove('running');
+    } else {
+        pause = true; icon.textContent = '⏸'; btn.classList.add('running');
+        countdown = setInterval(() => {
+            timerSec--;
+            const m = Math.floor(timerSec / 60), s = timerSec % 60;
+            display.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+            if (timerSec <= 0) {
+                clearInterval(countdown); pause = false; timerSec = 0;
+                display.textContent = '¡Tiempo!';
+                icon.textContent = '▶'; btn.classList.remove('running');
+            }
+        }, 1000);
+    }
+};
+</script>
+</body>
+</html>
